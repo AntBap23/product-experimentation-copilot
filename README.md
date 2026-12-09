@@ -1,17 +1,20 @@
-# Fieldwork · Agentic Product Analytics & Experimentation
+# Fieldwork — Product Analytics & Experimentation
 
-**[Open Fieldwork Analytics](https://fieldwork-analytics-demo.antbap23.workers.dev/)**
+**[Explore the public analytics demo](https://fieldwork-analytics-demo.antbap23.workers.dev/)**
 
-Fieldwork turns product and website data into an investigation you can inspect.
-Ask a question in ordinary language; the AI selects read-only tools, queries
-**PostHog and Supabase**, explains its interpretation, and attaches the evidence.
-Use the same workspace to review an A/B experiment and prepare an editable
-PowerPoint readout for a human decision.
+Fieldwork connects a working demo storefront, product instrumentation, an AI analytics agent, and an experiment readout in one end-to-end portfolio project. It shows how a product question becomes a defined measure, a source query, an evidence-backed interpretation, and a human-reviewed decision.
 
-The public analytics app runs on Cloudflare Workers and opens without a ChatGPT
-account. It uses the supplied `workers.dev` address; no purchased domain is
-required. The storefront is a separate application that collects the activity
-being analyzed.
+Ask a question in ordinary language; the agent selects bounded read-only tools for PostHog and Supabase and exposes the evidence behind its answer. The experiment workspace compares a product-card **Add to bag** treatment with the control experience and exports an editable PowerPoint readout.
+
+## Project highlights
+
+- Explicit metric definitions distinguish browser visitors, signed-in shoppers, sessions, and revenue.
+- A durable event outbox and source comparisons make instrumentation quality inspectable.
+- Experiment analysis preserves assignment, exposure, cohort, and date-window context.
+- Native editable report elements connect analysis to a practical decision artifact.
+- Demo accounts, payments, and synthetic cohorts are labeled; they are not evidence of real-customer lift.
+
+For a quick technical review, begin with [metric definitions](docs/checkout_metrics.md), [shared platform logic](platform/), [tests](tests/), and the [analytics workspace guide](docs/analytics-workspace.md). The public app is an investigation and reporting demo; its current data and availability should be checked in the app.
 
 ## What the product does
 
