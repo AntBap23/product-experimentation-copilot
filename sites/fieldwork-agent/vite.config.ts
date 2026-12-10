@@ -17,6 +17,8 @@ const managedLinux = readExecutionProfile() === "managed-linux";
 
 const localBindingConfig = {
   main: "./worker/index.ts",
+  durable_objects: {bindings: [{name: "WORKFLOW_OPERATIONS", class_name: "WorkflowOperations"}]},
+  migrations: [{tag: "workflow-v1", new_sqlite_classes: ["WorkflowOperations"]}],
   compatibility_flags: ["nodejs_compat"],
   d1_databases: d1
     ? [

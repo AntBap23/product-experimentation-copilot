@@ -23,6 +23,7 @@ For a quick technical review, begin with [metric definitions](docs/checkout_metr
 | **Overview** | Website visitors, signed-in shoppers, completed orders, USD revenue, daily orders, checkout step reach, and product sales, with source labels |
 | **Ask AI** | Interprets ambiguous questions, chooses supported measures, queries data, compares signals, and explains findings with source evidence |
 | **Experiments** | Reviews control A versus variant B, conversion, revenue, funnel steps, guardrails, segments, allocation checks, and uncertainty |
+| **Workflows** (private) | Repeatable readouts, funnel and quality investigations; durable steps/evidence, human review, approved exports, evaluations and measured operations |
 | **Data Sources** | Explains the roles of PostHog and Supabase, distinguishes configuration from successful queries, and compares matching event counts |
 | **Data Dictionary** | Searches and filters 22 definitions across metrics, events, dimensions, and experiments; includes calculations, caveats, fields, and editable example questions |
 
@@ -133,6 +134,7 @@ windows and cohorts are selected separately.
 | Analyst | OpenAI Responses API with strict tool schemas and bounded tool-calling rounds |
 | Data access | Supabase SQL/RPC queries and PostHog HogQL queries |
 | Reports | Browser-generated editable PowerPoint and evidence JSON |
+| Workflow operations (private) | Owner-scoped SQLite Durable Object, alarm-driven steps, evidence, review history and bounded quotas |
 | Usage controls | SQLite-backed Durable Object holding operational quota counters |
 
 The public analytics app allows investigations and exports, not checkout writes
@@ -148,6 +150,22 @@ app uses Workers Free and its provided address, subject to provider limits.
 The existing storefront and owner-private analytics deployment remain separate
 from this public Worker. The public app hides storefront preview links unless a
 separately accessible storefront URL is configured.
+
+## Workflow operations
+
+The private analytics target now supports three persisted workflow templates,
+revision-checked human review, execution history, approved report exports,
+deterministic evaluations and optional measured reporting benchmarks. Workflow
+access requires an explicit server-side `WORKFLOW_OWNER_IDS` allowlist on the
+trusted private Sites target. The public demo rejects workflow endpoints and
+shows the private-access requirement in the Workflows section.
+
+Run `npm run eval:workflows` for 34 model-free contract cases and a labeled
+synthetic response corpus; `npm run test:workflow-runtime` verifies actual local
+SQLite Durable Object persistence and alarms using synthetic evidence. Metrics
+come from stored executions and real evaluation runs. No business savings or
+model costs are prefilled. See the [workflow architecture and operating guide](docs/workflow-architecture.md)
+and [technical case study](docs/workflow-case-study.md).
 
 ## Run locally
 
@@ -184,7 +202,8 @@ npm run dev:store       # http://localhost:3001
 ```
 
 `npm run configure` writes ignored local runtime configuration and synchronizes
-shared server modules. Edit `platform/`, not generated
+shared server modules. Use `npm run sync:platform` to synchronize code without reading credentials.
+Edit `platform/`, not generated
 `sites/*/lib/platform/` copies. Storefront capture configuration comes from its
 runtime endpoint, not an ignored generated browser-config file. Production
 credentials must be configured separately from local `.dev.vars` files.

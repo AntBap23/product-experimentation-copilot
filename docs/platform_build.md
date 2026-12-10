@@ -22,7 +22,9 @@ Cloudflare Workers; the existing private Sites targets remain available.
 React/TypeScript and Vinext implement the interface and server integration.
 Supabase/Postgres persists application records. PostHog stores browser and
 canonical server events. OpenAI Responses API selects read-only tools and
-explains their returned evidence. A Durable Object stores quota counters only;
+explains their returned evidence. The public Durable Object stores quota counters only; the private analytics
+target also has a separate owner-scoped WorkflowOperations SQLite Durable Object
+for workflow state, evidence and review history (see [workflow architecture](workflow-architecture.md));
 it is not another analytics data source.
 
 ## Data path

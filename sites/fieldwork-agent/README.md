@@ -70,3 +70,10 @@ deployment script rejects a private-Sites artifact.
 See [workspace behavior](../../docs/analytics-workspace.md),
 [architecture](../../docs/platform_build.md), and
 [public deployment](../../docs/resume-hosting.md).
+
+## Workflows
+
+The private target exports WorkflowOperations with its own SQLite namespace.
+Set the server-only WORKFLOW_OWNER_IDS allowlist to exact trusted Sites user IDs
+to enable access. It defaults to denied; the public target has no workflow binding.
+See ../../docs/workflow-architecture.md for setup, limits and evaluation commands.

@@ -1,12 +1,13 @@
 import {pct,dollars,plain,textPages,readoutManifest} from './readout.mjs';
 export async function buildPowerPoint(draft,images={}){
  const {default:PptxGenJS}=await import('pptxgenjs');
- const pptx=new PptxGenJS();pptx.layout='LAYOUT_WIDE';pptx.author=draft.fields.reviewer||'Fieldwork';pptx.subject='Experiment readout — draft for human review';pptx.title=draft.fields.title;pptx.company='Fieldwork';pptx.lang='en-US';
+ const pptx=new PptxGenJS();pptx.layout='LAYOUT_WIDE';pptx.author=draft.fields.reviewer||'Fieldwork';pptx.subject=draft.workflow_review?.status==='approved'?'Experiment readout — human approved':'Experiment readout — draft for human review';pptx.title=draft.fields.title;pptx.company='Fieldwork';pptx.lang='en-US';
  pptx.theme={headFontFace:'Arial',bodyFontFace:'Arial',lang:'en-US'};
+ const approved=draft.workflow_review?.status==='approved';
  const {snapshot,fields}=draft,d=snapshot.data,[a,b]=d.variants,meta=readoutManifest(draft),slides=[];
  const C={navy:'152033',blue:'5267DF',ink:'202B3C',muted:'66748A',line:'DDE3ED',light:'F5F7FB',teal:'247D68',white:'FFFFFF'};
  const sourceNotes='Source snapshot (no credentials):\n'+JSON.stringify({manifest:meta,evidence:snapshot.evidence,comparison:snapshot.comparison,other_evidence:snapshot.other_evidence},null,2);
- const footer=`${d.experiment.dataset}  |  ${d.experiment.start} to ${d.experiment.end} UTC (end exclusive)  |  DRAFT`;
+ const footer=`${d.experiment.dataset}  |  ${d.experiment.start} to ${d.experiment.end} UTC (end exclusive)  |  ${approved?'HUMAN APPROVED':'DRAFT'}`;
  function slide(title,subtitle='',dark=false){
   const s=pptx.addSlide();s.background={color:dark?C.navy:C.white};s.addText(title,{x:.65,y:.48,w:12,h:.65,fontFace:'Arial',fontSize:32,bold:true,color:dark?C.white:C.ink,margin:0,breakLine:false});
   if(subtitle)s.addText(subtitle,{x:.67,y:1.22,w:12,h:.5,fontSize:17,color:dark?'AABBE0':C.muted,margin:0});
@@ -23,7 +24,7 @@ export async function buildPowerPoint(draft,images={}){
  const cover=slide(fields.title,'Experiment readout',true);
  // Use independent editable text objects rather than a rasterized cover.
  cover.addText(d.scripted_fixture?'SYNTHETIC FIXTURE':'LIVE DEMO INTERACTIONS',{x:.7,y:2.25,w:11.7,h:.4,fontSize:19,bold:true,color:'AEBEFF',margin:0});
- cover.addText('Draft for human review',{x:.7,y:3,w:11.8,h:.8,fontSize:38,bold:true,color:C.white,margin:0});
+ cover.addText(approved?'Human-approved readout':'Draft for human review',{x:.7,y:3,w:11.8,h:.8,fontSize:38,bold:true,color:C.white,margin:0});
  cover.addText(`${d.experiment.start} to ${d.experiment.end} UTC · end exclusive\n${snapshot.evidence.source}\nQueried ${snapshot.checked_at}\nReviewer: ${fields.reviewer||'Unassigned'}`,{x:.7,y:4.15,w:11.7,h:1.65,fontSize:19,color:'CBD5E8',margin:0,breakLine:false});
  narrative('Executive summary',fields.executiveSummary+'\n\n'+fields.conclusion,'Source-backed metrics; conclusions remain editable');
  let s=slide('Hypothesis and experiment design','Custom-coded visitor-level experiment');
@@ -66,9 +67,9 @@ export async function buildPowerPoint(draft,images={}){
  narrative('Analyst interpretation',(draft.ai?.question?'Question: '+draft.ai.question+'\n\n':'')+interpretations,`${draft.ai?.answer_source==='model'?'Model-generated source text, editable by the reviewer':'Human-editable interpretation'} · not an approval`);
  if(draft.ai)s=slides[slides.length-1],s.addNotes('Original AI response and evidence:\n'+JSON.stringify(draft.ai,null,2));
  narrative('Risks and limitations',fields.risks,'Retain these qualifications when interpreting the result');
- narrative('Recommendation and next steps',fields.recommendation+'\n\n'+fields.nextSteps,'Draft recommendation for human review');
+ narrative('Recommendation and next steps',fields.recommendation+'\n\n'+fields.nextSteps,approved?'Human-reviewed recommendation':'Draft recommendation for human review');
  s=slide('Human review and decision','Edit the narrative and native charts/tables before sharing');
- table(s,['Review field','Draft value'],[['Decision',fields.decision],['Reviewer',fields.reviewer||'Unassigned'],['Follow-up owner',fields.owner||'Unassigned'],['Source snapshot',snapshot.checked_at],['Review status','Draft — human review required']],{widths:[3.6,8.3],fontSize:19});
+ table(s,['Review field',approved?'Approved value':'Draft value'],[['Decision',fields.decision],['Reviewer',fields.reviewer||'Unassigned'],['Follow-up owner',fields.owner||'Unassigned'],['Source snapshot',snapshot.checked_at],['Review status',meta.review_status]],{widths:[3.6,8.3],fontSize:19});
  s=slide('Methods and evidence','Full source queries and returned aggregates are retained in speaker notes');
  body(s,`Cohort: first exposure inside the selected UTC window.\nOutcomes: after exposure and before the exclusive end.\nConversion: unique exposed visitors with one or more purchases.\nRevenue: all attributed purchases; USD, simulated payments.\nAssignment: browser visitor, not cross-device identity.\nInterval: independent-visitor normal approximation, suppressed for sparse samples.\nSource: ${snapshot.evidence.source}\nQueried: ${snapshot.checked_at}`,{fontSize:20});
  s.addNotes('Download the evidence JSON from the readout editor for machine-readable reproduction. All narrative text, tables, and chart data in this deck remain editable. Editing the deck does not change the source data.');

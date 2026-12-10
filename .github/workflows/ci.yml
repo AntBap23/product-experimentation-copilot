@@ -15,7 +15,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run eval:workflows
       - run: npm --prefix sites/fieldwork-agent ci
+      - run: npm run test:workflow-runtime
       - run: ./node_modules/.bin/tsc --noEmit
         working-directory: sites/fieldwork-agent
       - run: npm --prefix sites/fieldwork-agent run build

@@ -15,3 +15,10 @@ The searchable dictionary contains metrics, events, dimensions and experiment de
 Definitions distinguish browser profiles from shopper accounts, SDK sessions from application sessions, reach counts from a strict ordered funnel, and experiment units from visitor profiles. Revenue is gross merchandise revenue in USD from purchase-time line items; no refunds, tax or shipping are inferred. Unsupported satisfaction, lifetime-value and multi-touch attribution measures are called out.
 
 The website_traffic tool exposes the same scoped PostHog browser query used by Overview to the agent. It is offered only for Website activity; malformed or incomplete results produce errors rather than fabricated zeros. Source citations use PostHog/Supabase names, with technical tool details retained in evidence.
+
+## Private workflow operations
+
+The Workflows section extends the same workspace with three repeatable templates,
+pinned evidence, execution steps and human review. It requires a trusted private
+identity explicitly listed in `WORKFLOW_OWNER_IDS`; the anonymous public target
+does not expose workflow APIs. See [workflow operations](workflow-architecture.md).
