@@ -1,175 +1,164 @@
-# Fieldwork — Product Analytics & Experimentation
+# Fieldwork — AI Analytics & Workflow Operations
 
-**[Explore the public analytics demo](https://fieldwork-analytics-demo.antbap23.workers.dev/)**
+**[Open the live analytics site](https://fieldwork-analytics-demo.antbap23.workers.dev/)** · **[Architecture](docs/workflow-architecture.md)** · **[Technical case study](docs/workflow-case-study.md)**
 
-Fieldwork connects a working demo storefront, product instrumentation, an AI analytics agent, and an experiment readout in one end-to-end portfolio project. It shows how a product question becomes a defined measure, a source query, an evidence-backed interpretation, and a human-reviewed decision.
+Fieldwork turns product questions into repeatable investigations with inspectable evidence and a recorded human decision. It combines a demo storefront, product analytics, a bounded AI analyst, experiment reporting, and durable workflow execution in one application architecture.
 
-Ask a question in ordinary language; the agent selects bounded read-only tools for PostHog and Supabase and exposes the evidence behind its answer. The experiment workspace compares a product-card **Add to bag** treatment with the control experience and exports an editable PowerPoint readout.
+The business problem is the work between an analytics question and a decision: gathering the right data, checking definitions, reconciling sources, preparing a report, and documenting review. Fieldwork makes those steps explicit so the work can be repeated, evaluated, and measured.
 
-## Project highlights
+> **Public versus private:** The live site provides read-only analytics, Ask AI, experiment analysis, and draft report exports. Workflow execution, persisted reviews, approvals, and operations metrics require an explicitly authorized private deployment. The public Workflows section explains this access boundary; anonymous visitors cannot manage workflows.
 
-- Explicit metric definitions distinguish browser visitors, signed-in shoppers, sessions, and revenue.
-- A durable event outbox and source comparisons make instrumentation quality inspectable.
-- Experiment analysis preserves assignment, exposure, cohort, and date-window context.
-- Native editable report elements connect analysis to a practical decision artifact.
-- Demo accounts, payments, and synthetic cohorts are labeled; they are not evidence of real-customer lift.
+## Explore the product
 
-For a quick technical review, begin with [metric definitions](docs/checkout_metrics.md), [shared platform logic](platform/), [tests](tests/), and the [analytics workspace guide](docs/analytics-workspace.md). The public app is an investigation and reporting demo; its current data and availability should be checked in the app.
+| Workspace | What it does | Access |
+| --- | --- | --- |
+| **Overview** | Shows website activity, shopper accounts, orders, USD revenue, checkout step reach, and product sales with source labels | Public analytics |
+| **Ask AI** | Investigates supported questions using approved PostHog and Supabase tools, then returns an interpretation and query evidence | Public, quota-limited |
+| **Experiments** | Compares control and variant outcomes, allocation, guardrails, exploratory segments, and available uncertainty estimates | Public analytics |
+| **Experiment readout** | Pins the selected result, supports narrative edits, and exports editable PowerPoint and evidence JSON | Public browser drafts |
+| **Workflows** | Creates repeatable investigations with durable steps, evidence snapshots, review history, approval, and approved exports | Private implementation; authorized deployment required |
+| **Data Sources / Dictionary** | Explains source roles, compares matching records, and documents metric definitions and caveats | Public analytics |
 
-## What the product does
+A useful starting path is **Overview → Ask AI → inspect evidence → Experiments → Create readout**.
 
-| Workspace | Current functionality |
+Example questions:
+
+- Which products receive attention but few purchases?
+- Where are shoppers dropping out of checkout?
+- Do saved orders agree with confirmed PostHog purchases?
+- How does quick add on product cards compare with the control experience?
+
+The agent chooses from bounded tools. SQL and application code calculate the measures. Answers expose the source, dataset, UTC dates, returned results, exact query, and check time.
+
+## Repeatable analytics workflows
+
+Three templates extend the existing analytical tools and report system:
+
+| Template | Evidence and validation | Reviewable output |
+| --- | --- | --- |
+| **Experiment Readout** | Retrieves the included experiment from Supabase and PostHog; checks allocation, source agreement, available statistical evidence, and guardrail limitations | Evidence-pinned readout with editable interpretation, recommendations, and an explicit human decision |
+| **Funnel Performance Investigation** | Retrieves checkout session reach, commerce context, and canonical source comparison for Website activity | Observed facts, labeled hypotheses, limitations, and suggested investigation steps |
+| **Data Quality Investigation** | Compares shared canonical counts and performs a bounded order-ID reconciliation | Exceptions, missing-record signals, possible explanations, and follow-up checks |
+
+Analysts can select supported cohorts and dates, run an investigation, inspect each step and its evidence, edit the draft, reject it with a reason, or approve a locked report. Rejected drafts can be revised and resubmitted. AI interpretation is optional and uses the existing bounded Responses API analyst with pinned evidence.
+
+The execution model is explicit:
+
+```text
+Draft → Queued → Running → Awaiting Review → Approved / Rejected
+                    └──→ Failed / Cancelled
+```
+
+The engine records workflow and execution IDs, step attempts and statuses, timestamps, classified errors, evidence references, revisions, and review decisions. Stable creation keys prevent duplicate executions. The execution ID also identifies its report.
+
+Reliability controls include:
+
+- Durable step checkpoints and alarms that continue work independently of browser polling.
+- Leases and cancellation checks that prevent late attempts from publishing stale results.
+- Up to three automatic read attempts, with two additional explicit retries allowed within the five-attempt lifetime limit.
+- Visible failure for interrupted model calls, with no automatic repeat of ambiguous paid work.
+- Revision checks that prevent stale tabs from overwriting another review decision.
+- Bounded evidence size and retention, with explicit failures when limits are reached.
+
+Approved experiment reports reuse the native editable PowerPoint generator. Funnel and quality investigations export approved HTML reports. Evidence JSON preserves the report, source snapshots, and execution history.
+
+See the [workflow operating guide](docs/workflow-architecture.md) for the full state model, API, recovery behavior, and limits.
+
+## Architecture
+
+Fieldwork extends the existing React, TypeScript, Vinext, and Cloudflare Workers application. It uses the existing Cloudflare storage pattern rather than adding a separate orchestration service.
+
+```mermaid
+flowchart LR
+  Store[Demo storefront] --> DB[(Supabase)]
+  Store --> PH[PostHog]
+  DB -->|Durable event outbox| PH
+  Public[Public analytics UI] --> API[Read-only analytics API]
+  API --> Tools[Approved analytical tools]
+  API --> Agent[Bounded Responses analyst]
+  Agent --> Tools
+  Private[Private Workflows UI] --> Auth[Trusted identity and owner allowlist]
+  Auth --> Ops[SQLite Durable Object and alarms]
+  Ops --> Tools
+  Ops -->|Optional interpretation| Agent
+  Tools --> DB
+  Tools --> PH
+  Ops --> Review[Human review and revision history]
+  Review --> Export[Approved report and evidence]
+```
+
+| Component | Responsibility |
 | --- | --- |
-| **Overview** | Website visitors, signed-in shoppers, completed orders, USD revenue, daily orders, checkout step reach, and product sales, with source labels |
-| **Ask AI** | Interprets ambiguous questions, chooses supported measures, queries data, compares signals, and explains findings with source evidence |
-| **Experiments** | Reviews control A versus variant B, conversion, revenue, funnel steps, guardrails, segments, allocation checks, and uncertainty |
-| **Workflows** (private) | Repeatable readouts, funnel and quality investigations; durable steps/evidence, human review, approved exports, evaluations and measured operations |
-| **Data Sources** | Explains the roles of PostHog and Supabase, distinguishes configuration from successful queries, and compares matching event counts |
-| **Data Dictionary** | Searches and filters 22 definitions across metrics, events, dimensions, and experiments; includes calculations, caveats, fields, and editable example questions |
+| **PostHog** | Browser profiles and sessions, pageviews, product interest, and confirmed canonical events |
+| **Supabase** | Application sessions, carts, saved orders, purchase-time order lines, experiment assignments, and canonical records |
+| **OpenAI Responses API** | Optional interpretation through strict, bounded read-only tools |
+| **Public quota Durable Object** | Atomic operational counters for the anonymous analytics site |
+| **Private workflow Durable Object** | Owner-scoped execution state, pinned evidence, step checkpoints, and review history |
+| **Existing report modules** | Readout construction, editable PowerPoint generation, and evidence exports |
 
-The workspace keeps commerce and experiment scopes separate. Commerce date
-changes take effect with **Apply dates**. Experiments have their own cohort,
-source, and date controls. All analysis windows use UTC, include the start date,
-and exclude the end date.
+The storefront, public analytics Worker, and private analytics target retain separate access boundaries. A future external orchestrator could integrate through an authorized workflow API; none is required for the current implementation.
 
-## Questions you can investigate
+## Measurement contracts
 
-- **“What products do users like most?”** The agent interprets this as behavioral
-  interest, compares unique viewers and cart users, and adds purchase evidence.
-  It distinguishes those signals from ratings or satisfaction.
-- **“Which products generate the most revenue?”** It ranks purchase-time line
-  revenue in USD and can cross-check Supabase against PostHog.
-- **“Where are shoppers dropping out of checkout?”** It examines sessions
-  reaching each checkout step and differences by device.
-- **“Why are visitor and shopper counts different?”** It queries browser
-  profiles separately from signed-in shopper accounts and explains their scope.
-- **“Do the sources agree?”** It compares the shared canonical event cohort or
-  reconciles saved orders with confirmed PostHog order IDs.
-- **“How does variant B compare with control A?”** In Experiments, it examines
-  the selected experiment's results, guardrails, source agreement, and limits.
+The product keeps similar-looking measures distinct:
 
-Answers expose their source systems, returned results, exact queries, cohort,
-date window, and check time. The model selects and explains analyses; SQL and
-application code calculate the measures. It cannot execute arbitrary SQL,
-change the data, launch experiments, or ship a variant.
+- **Visitors and shoppers:** PostHog browser profiles differ from signed-in Supabase shopper accounts.
+- **Sessions:** Native browser sessions and application shopping sessions have different boundaries.
+- **Checkout funnel:** Counts measure sessions reaching each step; they do not establish a strictly ordered path.
+- **Product interest:** Viewer and cart-user counts are behavioral proxies, with independent denominators.
+- **Revenue:** Gross merchandise revenue in USD uses quantity × purchase-time unit price. Refunds, tax, and shipping are excluded.
+- **Experiment conversion:** Outcomes use the experiment unit's first exposure and subsequent attributed activity. Sparse samples can suppress the illustrative interval; segments remain exploratory.
+- **Source comparison:** Shared canonical counts exclude browser-only traffic. Database `purchase` maps to PostHog `order_completed`. The separate identifier audit covers the latest 500 orders per source.
 
-## How the two data sources work
+Windows are UTC, start-inclusive and end-exclusive, with a maximum span of 93 days. Commerce and experiment controls have separate scopes; the synthetic experiment fixture has a fixed analysis horizon.
 
-| Source | What it contributes |
+Definitions and calculation details are documented in the [analytics workspace guide](docs/analytics-workspace.md), [revenue contract](docs/product-revenue.md), and [collection guide](docs/website-collection.md).
+
+## Evaluation and observability
+
+The evaluation framework runs **34 deterministic contract cases without paid model calls**. It covers KPI definitions, numerical interpretation, source attribution, missing and conflicting evidence, allocation, statistical uncertainty, unsupported recommendations, hallucinated metrics, invalid requests, and prompt injection boundaries.
+
+A labeled synthetic response corpus includes deliberately incorrect outputs to check the grader. Contract pass rates, synthetic grader results, and assessments of actual structured workflow claims are reported separately. Numeric assertions are checked against paths in pinned evidence. Unstructured model prose requires human verification; the heuristic grader has limited coverage.
+
+The private operations dashboard reports actual retained executions, completion and failure counts, durations, review status, approval and rejection rates, common errors, structured evidence coverage, and current deterministic evaluation results. Usage and cost remain unavailable where the existing agent contract lacks a complete usage ledger and pricing configuration.
+
+### Optional value benchmark
+
+An owner can record a measured manual reporting baseline and use the visible review timer to record human review and editing time.
+
+```text
+Assisted effort = workflow execution time + recorded human review time
+Time saved      = measured manual baseline − assisted effort
+Reduction (%)   = time saved / manual baseline × 100
+```
+
+Elapsed time, including waiting, is reported separately. Negative savings remain visible, and results are provisional until approval. No productivity gain, customer lift, or cost reduction is claimed without supporting measurements.
+
+## Security and operating limits
+
+Analytics access stays read-only. The model cannot execute arbitrary SQL, alter production records, launch experiments, or ship a variant. Source credentials stay on the server.
+
+| Boundary | Current controls |
 | --- | --- |
-| **PostHog** | Browser person profiles, native browser sessions, pageviews, product interest, and confirmed server purchase events |
-| **Supabase** | Signed-in shopper accounts, shopping sessions, carts, canonical application events, saved orders, and purchase-time order lines |
+| **Public AI** | Three investigations per browser per UTC day and 20 globally per UTC day, plus request limits |
+| **Private workflow access** | Trusted private identity plus exact membership in server-side `WORKFLOW_OWNER_IDS`; unset configuration denies access |
+| **Private workflow capacity** | Ten new executions per owner per UTC day, two active at once, and 200 retained executions |
+| **Review** | Required human approval, immutable approved narratives, revision checks, and rejection reasons |
+| **Logging and evidence** | Bounded aggregate evidence and audit events; no unrestricted raw model conversations or credential values |
 
-The storefront captures browser behavior through the PostHog SDK. Its backend
-persists application actions and orders in Supabase, then forwards canonical
-events through a durable outbox to PostHog. The analytics API independently
-queries those sources. OpenAI interprets the evidence; it is not another
-analytics data source.
+AI quotas count attempts; an investigation can use several model requests. Provider usage is billed separately.
 
-The definitions matter:
+Public routes reject workflow management, commerce writes, telemetry retries, unsupported cohorts, arbitrary tool arguments, cross-origin requests, and spoofed private identity headers. Workflow approval does not trigger an external business action.
 
-- A browser visitor profile is different from a signed-in shopper account.
-- A PostHog SDK session has different boundaries from a shopping session.
-- Checkout step counts measure session reach, not a strictly ordered funnel.
-- Product interest uses independent viewer/cart-user counts, not a satisfaction
-  score or a sequential view-to-cart conversion rate.
-- Product revenue is gross merchandise revenue in **USD**: quantity multiplied
-  by purchase-time unit price. Refunds, tax, and shipping are excluded.
+## Data scope and current limits
 
-**Compare sources** checks matching canonical event, user, and application-session
-counts by event, device, channel, and page. Browser-only traffic is excluded.
-PostHog `order_completed` maps to Supabase `purchase`; browser purchase copies
-are not added again. Delivery lag can cause temporary differences. Order-ID
-reconciliation is a separate, explicitly bounded check of the latest 500 orders
-from each source.
+Website activity includes captured manual and automated demo journeys. Shopper identities are fictional, payments are simulated, and generated cohorts are labeled. Counts describe those records and do not establish real-customer demand or treatment lift.
 
-## Experiments and human review
-
-The implemented test compares **control A**, where a shopper opens product
-details before adding an item, with **variant B**, which adds an **Add to bag**
-button on product cards. Assignment and exposure records are persisted; results
-use the experiment unit's first exposure and subsequent attributed activity.
-
-The experiment workspace includes a website-interaction cohort and a separately
-labeled synthetic example. It shows the designs, outcomes, exploratory segments,
-sample-ratio checks, guardrails, and an illustrative interval when the sample
-supports the implemented method. It does not turn demo traffic into evidence of
-real-customer lift or provide a general self-service experiment builder.
-
-Choose **Create readout** to pin the current result and query evidence. Edit the
-summary, conclusion, analyst interpretation, risks, recommendation, next steps,
-reviewer, owner, and human decision. Drafts save in the current browser and are
-not replaced by a dashboard refresh.
-
-**Download editable PowerPoint** exports native editable text, tables, and charts
-with embedded workbooks, control/variant screenshots, and query evidence in
-speaker notes. **Download evidence JSON** preserves the snapshot and narrative.
-Downloads remain drafts for human review; editing them does not modify the data.
-
-## Storefront and data scope
-
-The separate storefront serves **12 products** from the database catalog. Demo
-sign-in supports preset shopper accounts and newly issued visitor profiles.
-Carts, checkout states, orders, line items, and canonical events are persisted
-through the application backend. Prices are server-authoritative and purchase
-retries are idempotent.
-
-**Website activity** contains captured storefront interactions, including manual
-and automated demo journeys. Shopper identities are fictional and payments are
-demo transactions. Distinct profiles are not independently recruited people or
-proof of customer demand. Earlier generated datasets are isolated from the
-public website view; no continuous traffic generator is running.
-
-The public app starts with a configured recorded activity window. The dates are
-shown and editable; another period may contain different or no activity. Measures
-are queried from persisted records, not hardcoded dashboard totals. Experiment
-windows and cohorts are selected separately.
-
-## Architecture and access
-
-| Layer | Current implementation |
-| --- | --- |
-| Interface | React, TypeScript, Vinext, and explicit source/evidence components |
-| Public server | Cloudflare Worker with approved read-only analytics routes |
-| Analyst | OpenAI Responses API with strict tool schemas and bounded tool-calling rounds |
-| Data access | Supabase SQL/RPC queries and PostHog HogQL queries |
-| Reports | Browser-generated editable PowerPoint and evidence JSON |
-| Workflow operations (private) | Owner-scoped SQLite Durable Object, alarm-driven steps, evidence, review history and bounded quotas |
-| Usage controls | SQLite-backed Durable Object holding operational quota counters |
-
-The public analytics app allows investigations and exports, not checkout writes
-or telemetry retry operations. It rejects unsupported cohorts, arbitrary tool
-arguments, cross-origin questions, and spoofed private-site identity headers.
-Credentials stay in server secrets and never appear in client bundles.
-
-Public AI investigations are capped at **three per browser per UTC day and 20
-globally per UTC day**, with additional request limits. These count attempts,
-not dollars; model calls use the separately funded OpenAI account. The deployed
-app uses Workers Free and its provided address, subject to provider limits.
-
-The existing storefront and owner-private analytics deployment remain separate
-from this public Worker. The public app hides storefront preview links unless a
-separately accessible storefront URL is configured.
-
-## Workflow operations
-
-The private analytics target now supports three persisted workflow templates,
-revision-checked human review, execution history, approved report exports,
-deterministic evaluations and optional measured reporting benchmarks. Workflow
-access requires an explicit server-side `WORKFLOW_OWNER_IDS` allowlist on the
-trusted private Sites target. The public demo rejects workflow endpoints and
-shows the private-access requirement in the Workflows section.
-
-Run `npm run eval:workflows` for 34 model-free contract cases and a labeled
-synthetic response corpus; `npm run test:workflow-runtime` verifies actual local
-SQLite Durable Object persistence and alarms using synthetic evidence. Metrics
-come from stored executions and real evaluation runs. No business savings or
-model costs are prefilled. See the [workflow architecture and operating guide](docs/workflow-architecture.md)
-and [technical case study](docs/workflow-case-study.md).
+The included experiment compares product-detail-first cards with direct **Add to bag** cards. The interface does not create arbitrary experiments. Source-quality checks are bounded and cannot establish an unverified root cause or general delivery latency. Shared team approvals, archival, and scheduled recurring workflows are not implemented. Review time depends on analyst timer use. There is no current published demo video.
 
 ## Run locally
 
-Use Node **22.13 or newer**. Install the locked dependencies from the repo root:
+Use Node **22.13 or newer** and the committed lockfiles:
 
 ```sh
 npm ci
@@ -177,103 +166,71 @@ npm --prefix sites/fieldwork-agent ci
 npm --prefix sites/fieldwork-supply ci
 ```
 
-Create `.env` from `.env.example` only when no local environment file exists.
-Preserve an existing configuration. Required server settings depend on the app:
+Create an ignored `.env` from `.env.example` only if no existing configuration is present. Preserve existing secrets and database contents.
 
-| Configuration | Purpose |
+| Server configuration | Purpose |
 | --- | --- |
-| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Application database and analytics queries |
-| `POSTHOG_PROJECT_ID`, `POSTHOG_PERSONAL_API_KEY` | Server-side PostHog queries |
-| `POSTHOG_APP_HOST` | Query host when overriding the configured US default |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | Model-driven investigations using a model available to the project |
-| `POSTHOG_HOST`, `POSTHOG_PROJECT_TOKEN` | Storefront capture; the project capture token is public by design |
-| `SESSION_SECRET` | Storefront session signing; at least 32 random characters |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Approved database queries |
+| `POSTHOG_PROJECT_ID`, `POSTHOG_PERSONAL_API_KEY`, optional `POSTHOG_APP_HOST` | PostHog query access |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | Optional model-driven analysis using a model available to the project |
+| `POSTHOG_HOST`, `POSTHOG_PROJECT_TOKEN`, `SESSION_SECRET` | Storefront capture and signed sessions; the session secret must contain at least 32 random characters |
+| `WORKFLOW_OWNER_IDS` | Explicit allowlist for private workflow operations; leave unset on the public and storefront targets |
 
-A new database needs the schema and applicable versioned migrations. Use a
-separate development project; do not reapply initialization to the existing
-populated database or an unrelated project. See the [architecture and setup
-guide](docs/platform_build.md).
+A fresh development database needs the schema and applicable versioned migrations. Follow the [setup guide](docs/platform_build.md); do not reinitialize a populated project.
 
 ```sh
 npm run configure
-# Run these in separate terminals:
+# Start in separate terminals:
 npm run dev:analytics   # http://localhost:3000
 npm run dev:store       # http://localhost:3001
 ```
 
-`npm run configure` writes ignored local runtime configuration and synchronizes
-shared server modules. Use `npm run sync:platform` to synchronize code without reading credentials.
-Edit `platform/`, not generated
-`sites/*/lib/platform/` copies. Storefront capture configuration comes from its
-runtime endpoint, not an ignored generated browser-config file. Production
-credentials must be configured separately from local `.dev.vars` files.
+`configure` writes ignored runtime configuration and synchronizes shared code. Use `npm run sync:platform` to synchronize modules without reading credentials. Edit canonical modules in `platform/`, not their generated app copies. Private workflow use also requires the workflow binding and an allowed trusted identity; see the [operating guide](docs/workflow-architecture.md#deployment-and-operation).
 
-## Build and deploy
-
-The public analytics target is independent of ChatGPT Sites:
-
-```sh
-npm --prefix sites/fieldwork-agent run build:resume
-npm --prefix sites/fieldwork-agent run check:resume   # deployment dry run
-npm --prefix sites/fieldwork-agent run deploy:resume # authorized Cloudflare account
-```
-
-Build this target immediately before checking or deploying it. The script rejects
-a private-Sites build. Configure the Worker's database, PostHog, and OpenAI secrets
-separately. The public read-only target needs neither storefront session secrets
-nor simulation or capture credentials.
-
-The ordinary app `build` commands retain the existing private Sites targets.
-See [Cloudflare deployment and public API limits](docs/resume-hosting.md) for the
-current commands, variables, and deployment boundaries.
-
-## Verification
+## Verify and deploy
 
 ```sh
 npm test
+npm run eval:workflows
+npm run test:workflow-runtime
 ```
 
-The automated suite covers database transactions, session ownership,
-idempotency, catalog price trust, revenue calculations, agent tools, experiment
-queries, editable readouts, and the public API's authorization and atomic quotas.
-CI runs the suite, TypeScript checks, app builds, and the standalone deployment
-dry run. Tests do not require paid model requests.
+CI also runs both apps' TypeScript checks, private/public analytics builds, the storefront build, and the standalone deployment dry run. It retains a short-lived public build package with a commit marker for verified manual deployment. CI does not receive Cloudflare deployment credentials or automatically publish production.
 
-The deployed public app has also been checked for anonymous access, live data
-queries, a model-driven cross-source investigation, matching canonical counts,
-blocked public writes, and an editable PowerPoint download. Current values and
-source agreement should be inspected in the app for the selected dates rather
-than inferred from a fixed count in this README.
+For the existing standalone public target:
 
-## Current boundaries
+```sh
+npm --prefix sites/fieldwork-agent run build:resume
+npm --prefix sites/fieldwork-agent run check:resume
+npm --prefix sites/fieldwork-agent run deploy:resume
+```
 
-The public app is a read-only analytics demo. The included experiment, account
-profiles, and payments are for demonstration, and the UI does not create arbitrary
-new experiments. Reviews, satisfaction, retention, lifetime value, refunds,
-cross-device identity, and multi-touch attribution are not dedicated implemented
-measures. Source errors, missing data, and mismatches remain visible rather than
-being filled with invented results.
+Build the public target immediately before checking or deploying it. The deployment script rejects a private-Sites artifact. Reconcile hosted variables before publishing; the latest public release used `--keep-vars` and retained existing secrets and quota storage. Ordinary app `build` commands retain the private Sites targets. See [deployment instructions](docs/resume-hosting.md).
 
-There is **no current demo video**. Outdated recordings were removed. A new
-recording will follow owner testing and an explicit request.
+### Recorded verification
 
-## Code and guides
-
-| Directory | Responsibility |
+| Check | Recorded result |
 | --- | --- |
-| `sites/fieldwork-agent/` | Analytics UI, dictionary, report editor, and public Worker target |
-| `sites/fieldwork-supply/` | Separate storefront UI and application API |
-| `platform/` | Canonical shared tools, metric logic, sessions, and event delivery |
-| `database/`, `supabase/migrations/` | Database schema and versioned changes |
-| `tests/` | Automated behavior, security, calculation, and export checks |
-| `docs/` | Current feature definitions, architecture, and operating guides |
+| Regression tests | **53/53 passed** |
+| Deterministic evaluation cases | **34/34 passed** |
+| SQLite/alarms and editable PowerPoint checks | **2/2 passed** |
+| TypeScript and application builds | Passed for both apps, including private/public analytics targets |
+| Public deployment | Deployed; updated page and analytics queries returned successfully |
+| Public access boundaries | Workflow management and commerce write routes remained blocked |
 
-- [Analytics workspace and dictionary](docs/analytics-workspace.md)
-- [Collection and source comparison](docs/website-collection.md)
-- [Revenue calculation contract](docs/product-revenue.md)
-- [Question interpretation](docs/agent-intent.md)
-- [Architecture and setup](docs/platform_build.md)
-- [Public deployment](docs/resume-hosting.md)
+The deployed site was checked with live analytics evidence and no source errors. An additional guided experiment workflow retrieved live Supabase and PostHog evidence and reached human review without model calls. The automated and synthetic results do not establish live model accuracy or measured business savings.
 
-Archived prototype and recording scripts are not the live app's runtime or its
-current setup procedure.
+See the [phase-by-phase delivery report](docs/workflow-delivery.md) and [successful deployment-build CI run](https://github.com/AntBap23/product-experimentation-copilot/actions/runs/48472354510) for verification context. Current analytics values should be inspected in the app for the selected scope.
+
+## Repository guide
+
+| Path | Purpose |
+| --- | --- |
+| `sites/fieldwork-agent/` | Analytics UI, dictionary, readout exports, workflow review, and public/private Worker targets |
+| `sites/fieldwork-supply/` | Separate demo storefront and application API |
+| `platform/` | Canonical metric tools, bounded agent, workflow engine, evaluations, sessions, and event delivery |
+| `database/`, `supabase/migrations/`, `sql/` | Schema, versioned database changes, and analytical query references |
+| `tests/` | Calculation, access, execution, recovery, review, and export checks |
+| `docs/` | Architecture, data contracts, operating instructions, delivery record, and technical case study |
+
+Historical Python/Streamlit prototypes and recording scripts are retained as prior work; the React/Vinext applications are the current runtime.
