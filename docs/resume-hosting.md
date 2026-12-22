@@ -18,8 +18,9 @@ npm --prefix sites/fieldwork-agent run deploy:resume
 
 `check:resume` performs a deployment dry run; `deploy:resume` publishes using the
 authorized Cloudflare account. Build immediately before either command. The
-script checks the generated Worker name and usage-control binding and rejects a
-private-Sites artifact. The standalone target excludes Sites authentication and
+script preserves existing hosted variables with `--keep-vars`, checks the
+generated Worker name and usage-control binding, and rejects a private-Sites
+artifact. The standalone target excludes Sites authentication and
 connector proxy plugins.
 
 The ordinary `npm --prefix sites/fieldwork-agent run build` retains the existing
